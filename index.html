@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>arrow shift · 8‑puzzle</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 20% 30%, #11161f, #0a0e15);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: 'Segoe UI', 'Inter', system-ui, sans-serif;
+      padding: 1rem;
+    }
+
+    .game-card {
+      background: rgba(20, 28, 38, 0.7);
+      backdrop-filter: blur(12px);
+      border-radius: 3rem;
+      padding: 1.5rem;
+      box-shadow: 0 25px 40px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: all 0.2s;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 1.4rem;
+      padding: 0 0.3rem;
+      flex-wrap: wrap;
+      gap: 0.6rem;
+    }
+
+    .title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(145deg, #f0f3ff, #cbd5ff);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title span {
+      font-size: 1.6rem;
+    }
+
+    .move-pill {
+      background: #1e293b;
+      padding: 0.35rem 1rem;
+      border-radius: 2rem;
+      font-weight: 600;
+      color: #eef2ff;
+      backdrop-filter: blur(4px);
+      box-shadow: inset 0 1px 1px rgba(0,0,0,0.2), 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    .move-pill span {
+      color: #ffcf6e;
+      font-size: 1.2rem;
+      margin-right: 5px;
+    }
+
+    /* 3x3 grid */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      background: rgba(0, 0, 0, 0.35);
+      padding: 1rem;
+      border-radius: 2rem;
+      margin-bottom: 1.5rem;
+      box-shadow: inset 0 0 6px rgba(0,0,0,0.4), 0 12px 20px rgba(0,0,0,0.3);
+    }
+
+    /* blocks */
+    .tile {
+      aspect-ratio: 1 / 1;
+      background: radial-gradient(ellipse at 30% 30%, #fefefe, #e6edf5);
+      border-radius: 1.2rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2rem;
+      font-weight: 800;
+      color: #1f2a44;
+      cursor: pointer;
+      transition: 0.15s cubic-bezier(0.2, 0.9, 0.5, 1.2);
+      box-shadow: 0 7px 0 #9aadc2, 0 4px 12px black;
+      text-shadow: 0 1px 0 white;
+    }
+
+    .tile.empty {
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(4px);
+      box-shadow: inset 0 0 0 2px rgba(255,245,190,0.3), 0 3px 8px rgba(0,0,0,0.3);
+      color: transparent;
+      cursor: default;
+      transform: scale(0.96);
+    }
+
+    .tile:not(.empty):hover {
+      transform: translateY(-3px) scale(1.02);
+      background: radial-gradient(ellipse at 30% 30%, #ffffff, #f2f7ff);
+      box-shadow: 0 9px 0 #8196ab;
+    }
+
+    .tile:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #8196ab;
+    }
+
+    /* pop animation */
+    .pop-anim {
+      animation: blockPop 0.22s cubic-bezier(0.3, 1.2, 0.4, 1) forwards;
+    }
+
+    @keyframes blockPop {
+      0% { transform: scale(0.88); opacity: 0.8; filter: brightness(1.2);}
+      60% { transform: scale(1.04);}
+      100% { transform: scale(1); opacity: 1;}
+    }
+
+    /* win shimmer */
+    .win-shine .tile:not(.empty) {
+      animation: winFlash 0.5s ease-out;
+    }
+
+    @keyframes winFlash {
+      0% { box-shadow: 0 0 0 0 #ffdd88, 0 7px 0 #b68b40; background: radial-gradient(ellipse at 30% 30%, #fff2cf, #ffe1a0);}
+      70% { box-shadow: 0 0 0 12px rgba(255, 210, 80, 0), 0 7px 0 #b68b40; }
+    }
+
+    .button-group {
+      display: flex;
+      justify-content: center;
+      gap: 1rem;
+    }
+
+    .btn {
+      background: #283141;
+      border: none;
+      font-weight: 600;
+      padding: 0.6rem 1.5rem;
+      border-radius: 2.5rem;
+      color: #f0f4ff;
+      font-size: 0.95rem;
+      cursor: pointer;
+      backdrop-filter: blur(4px);
+      transition: 0.2s;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255,255,255,0.1);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+      box-shadow: 0 1px 3px black;
+    }
+
+    .btn:hover {
+      background: #3f4b66;
+      transform: translateY(-2px);
+    }
+
+    .win-msg {
+      text-align: center;
+      margin-top: 1rem;
+      font-size: 0.95rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fde68a, #ffb347);
+      background-clip: text;
+      -webkit-background-clip: text;
+      color: transparent;
+      letter-spacing: 0.5px;
+    }
+
+    .info-hint {
+      text-align: center;
+      font-size: 0.7rem;
+      color: #7f8ea3;
+      margin-top: 1rem;
+      display: flex;
+      justify-content: center;
+      gap: 0.8rem;
+    }
+
+    .info-hint kbd {
+      background: #1e293b;
+      padding: 2px 8px;
+      border-radius: 30px;
+      font-family: monospace;
+      font-weight: bold;
+      color: #ffe0a3;
+      font-size: 0.7rem;
+    }
+  </style>
+</head>
+<body>
+<div class="game-card">
+  <div class="top-bar">
+    <div class="title">
+      <span>⌨️</span> BLOCKS•GAME
+    </div>
+    <div class="move-pill"><span>🕹️</span> MOVES · <span id="moveCount">0</span></div>
+  </div>
+
+  <div class="board" id="puzzleBoard"></div>
+
+  <div class="button-group">
+    <button class="btn" id="shuffleBtn">🌀 SHUFFLE</button>
+    <button class="btn" id="resetBtn">⟳ RESET</button>
+  </div>
+  <div id="winMessage" style="min-height: 2.2rem;"></div>
+  <div class="info-hint">
+    <span><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></span>
+    <span>slide blocks → order 1→8</span>
+  </div>
+</div>
+
+<script>
+  (function() {
+    // ---------- 3x3 sliding puzzle (numbers 1..8, empty = 0) ----------
+    const SIZE = 3;
+    const TOTAL = SIZE * SIZE;    // 9 cells
+    const GOAL = [1, 2, 3, 4, 5, 6, 7, 8, 0];  // 0 = empty
+
+    let board = [...GOAL];
+    let moves = 0;
+    let gameWon = false;
+
+    const boardDiv = document.getElementById('puzzleBoard');
+    const moveSpan = document.getElementById('moveCount');
+    const winMsgDiv = document.getElementById('winMessage');
+    const shuffleBtn = document.getElementById('shuffleBtn');
+    const resetBtn = document.getElementById('resetBtn');
+
+    // helper: get empty tile index (value 0)
+    function getEmptyIdx() {
+      return board.indexOf(0);
+    }
+
+    // check victory
+    function checkWin() {
+      for (let i = 0; i < TOTAL; i++) {
+        if (board[i] !== GOAL[i]) return false;
+      }
+      return true;
+    }
+
+    // update UI after any change (moves, win message, glow)
+    function updateUI() {
+      moveSpan.innerText = moves;
+      if (gameWon) {
+        winMsgDiv.innerHTML = '<div class="win-msg">✨ PERFECT! ✨<br>🎉 PUZZLE SOLVED 🎉</div>';
+        boardDiv.classList.add('win-shine');
+        setTimeout(() => {
+          if (gameWon) boardDiv.classList.remove('win-shine');
+        }, 800);
+      } else {
+        winMsgDiv.innerHTML = '';
+        boardDiv.classList.remove('win-shine');
+      }
+    }
+
+    // render board with optional animated tile index
+    function renderBoard(animatedTileIdx = null) {
+      boardDiv.innerHTML = '';
+      for (let i = 0; i < board.length; i++) {
+        const val = board[i];
+        const tile = document.createElement('div');
+        tile.className = 'tile';
+        if (val === 0) {
+          tile.classList.add('empty');
+          tile.textContent = '';
+        } else {
+          tile.textContent = val;
+        }
+        tile.setAttribute('data-idx', i);
+        tile.addEventListener('click', () => {
+          if (gameWon) return;
+          attemptMoveByIndex(i);
+        });
+        boardDiv.appendChild(tile);
+      }
+      
+      // apply pop animation if needed
+      if (animatedTileIdx !== null && animatedTileIdx >= 0) {
+        const tiles = document.querySelectorAll('.tile');
+        if (tiles[animatedTileIdx]) {
+          tiles[animatedTileIdx].classList.add('pop-anim');
+          setTimeout(() => {
+            if (tiles[animatedTileIdx]) tiles[animatedTileIdx].classList.remove('pop-anim');
+          }, 250);
+        }
+      }
+      updateUI();
+    }
+
+    // swap two positions in board
+    function swap(posA, posB) {
+      [board[posA], board[posB]] = [board[posB], board[posA]];
+    }
+
+    // check if two tiles are adjacent (valid move)
+    function isAdjacent(emptyPos, clickedPos) {
+      const emptyRow = Math.floor(emptyPos / SIZE);
+      const emptyCol = emptyPos % SIZE;
+      const clickRow = Math.floor(clickedPos / SIZE);
+      const clickCol = clickedPos % SIZE;
+      return (Math.abs(emptyRow - clickRow) + Math.abs(emptyCol - clickCol)) === 1;
+    }
+
+    // attempt move from clicked index (or direction)
+    function attemptMoveByIndex(clickedIdx) {
+      if (gameWon) return false;
+      const emptyIdx = getEmptyIdx();
+      if (!isAdjacent(emptyIdx, clickedIdx)) return false;
+
+      // perform swap
+      swap(emptyIdx, clickedIdx);
+      moves++;
+      
+      const solved = checkWin();
+      if (solved) {
+        gameWon = true;
+        renderBoard(clickedIdx);
+        updateUI();
+        // extra win celebration
+        boardDiv.classList.add('win-shine');
+        setTimeout(() => {
+          if(gameWon) boardDiv.classList.remove('win-shine');
+        }, 1000);
+        return true;
+      }
+      
+      renderBoard(clickedIdx);
+      return true;
+    }
+
+    // move using arrow keys: find tile that should move into empty slot based on direction
+    function moveWithArrow(key) {
+      if (gameWon) return;
+      const emptyIdx = getEmptyIdx();
+      const emptyRow = Math.floor(emptyIdx / SIZE);
+      const emptyCol = emptyIdx % SIZE;
+      let targetRow = emptyRow, targetCol = emptyCol;
+      
+      switch(key) {
+        case 'ArrowUp': targetRow = emptyRow + 1; break;    // tile below empty moves up
+        case 'ArrowDown': targetRow = emptyRow - 1; break;   // tile above empty moves down
+        case 'ArrowLeft': targetCol = emptyCol + 1; break;   // tile right of empty moves left
+        case 'ArrowRight': targetCol = emptyCol - 1; break;  // tile left of empty moves right
+        default: return;
+      }
+      
+      if (targetRow < 0 || targetRow >= SIZE || targetCol < 0 || targetCol >= SIZE) return;
+      const targetIdx = targetRow * SIZE + targetCol;
+      attemptMoveByIndex(targetIdx);
+    }
+
+    // generate solvable shuffle by performing random moves from solved state
+    function shuffleBoard(steps = 200) {
+      board = [...GOAL];
+      let emptyPos = getEmptyIdx();
+      for (let i = 0; i < steps; i++) {
+        const row = Math.floor(emptyPos / SIZE);
+        const col = emptyPos % SIZE;
+        const neighbors = [];
+        if (row > 0) neighbors.push(emptyPos - SIZE);
+        if (row < SIZE-1) neighbors.push(emptyPos + SIZE);
+        if (col > 0) neighbors.push(emptyPos - 1);
+        if (col < SIZE-1) neighbors.push(emptyPos + 1);
+        if (neighbors.length === 0) continue;
+        const randNeighbor = neighbors[Math.floor(Math.random() * neighbors.length)];
+        swap(emptyPos, randNeighbor);
+        emptyPos = randNeighbor;
+      }
+      // ensure it's not already solved (rare but handle)
+      if (checkWin()) {
+        const idx = getEmptyIdx();
+        const adj = [];
+        if (idx % SIZE !== 0) adj.push(idx-1);
+        if (idx % SIZE !== SIZE-1) adj.push(idx+1);
+        if (Math.floor(idx/SIZE) > 0) adj.push(idx-SIZE);
+        if (Math.floor(idx/SIZE) < SIZE-1) adj.push(idx+SIZE);
+        if (adj.length) swap(idx, adj[0]);
+      }
+    }
+    
+    // reset to solved state
+    function resetGame() {
+      board = [...GOAL];
+      moves = 0;
+      gameWon = false;
+      renderBoard();
+      updateUI();
+    }
+    
+    // new shuffled game
+    function newShuffle() {
+      shuffleBoard(220);
+      moves = 0;
+      gameWon = false;
+      renderBoard();
+      updateUI();
+    }
+    
+    // ----- keyboard event binding -----
+    function onKeyDown(e) {
+      const key = e.key;
+      if (key === 'ArrowUp' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowRight') {
+        e.preventDefault();
+        moveWithArrow(key);
+      }
+    }
+    
+    // ----- event listeners for buttons -----
+    shuffleBtn.addEventListener('click', () => newShuffle());
+    resetBtn.addEventListener('click', () => resetGame());
+    window.addEventListener('keydown', onKeyDown);
+    
+    // initialise game (shuffled but playable)
+    function init() {
+      shuffleBoard(160);
+      moves = 0;
+      gameWon = false;
+      renderBoard();
+    }
+    
+    init();
+  })();
+</script>
+</body>
+</html>
